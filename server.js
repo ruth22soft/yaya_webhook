@@ -1,5 +1,9 @@
+const fs = require('fs');
+const https = require('https');
+
 const express = require('express');
 const crypto = require('crypto');
+require('dotenv').config();
 
 const app = express();
 
@@ -7,7 +11,10 @@ const app = express();
 app.use(express.json({ verify: (req, res, buf) => { req.rawBody = buf } })); // Important: We need the raw body for signature verification
 
 // Your webhook signing secret from YaYa Wallet dashboard
-const WEBHOOK_SECRET = process.env.WEBHOOK_SECRET || "test_key"; // Keep this secret! Use environment variables.
+const WEBHOOK_SECRET = process.env.WEBHOOK_SECRET;
+if (!WEBHOOK_SECRET) {
+  throw new Error("WEBHOOK_SECRET environment variable is required!");
+}
 
 // Webhook endpoint
 app.post('/webhooks/yaya-payments', (req, res) => {
@@ -76,7 +83,17 @@ function processSuccessfulPayment(paymentData) {
 }
 
 // Start the server
+const sslOptions = {
+  key: fs.readFileSync('key.pem'),
+  cert: fs.readFileSync('cert.pem')
+};
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+
+https.createServer(sslOptions, app).listen(PORT, () => {
+  console.log(`HTTPS server running on port ${PORT}`);
 });
+
+
+// app.listen(PORT, () => {
+//   console.log(`Server running on port ${PORT}`);
+// });
